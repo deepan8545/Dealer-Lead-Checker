@@ -1,0 +1,29 @@
+name: nightly-canary
+
+# Read-only drift check against live dealer sites: full flow in dry-run mode,
+# never clicks submit. A failing site fails the job (GitHub notifies you).
+on:
+  schedule:
+    - cron: "17 7 * * *"   # 07:17 UTC = 01:17 Central, daily
+  workflow_dispatch:
+
+jobs:
+  canary:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -r requirements.txt
+      - run: python -m playwright install --with-deps chromium && python -m patchright install chromium
+      - name: Canary (dry run, never submits)
+        run: |
+          python -m leadcheck canary --sites-file sites.example.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: canary-report
+          path: runs/
+# Note: GitHub runners use datacenter IPs, which dealer WAFs block more often
+# than home connections. A BLOCKED_WAF here may be the runner's IP, not drift;
+# add --proxy with a US residential proxy (as a secret) if that happens.

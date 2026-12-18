@@ -1,0 +1,48 @@
+name: leadcheck
+
+on:
+  push:
+  workflow_dispatch:
+    inputs:
+      urls:
+        description: "Dealership homepage URL(s), space-separated. Each gets ONE real test inquiry."
+        required: true
+      dry_run:
+        description: "Fill the form but do not submit"
+        type: boolean
+        default: false
+
+jobs:
+  tests:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -r requirements.txt
+      - run: python -m playwright install --with-deps chromium && python -m patchright install chromium
+      - name: Unit + real-site regressions + mock sites + HAR replays (no live sites)
+        run: pytest -v
+
+  live-run:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -r requirements.txt
+      - run: python -m playwright install --with-deps chromium && python -m patchright install chromium
+      - name: Run leadcheck
+        env:
+          URLS: ${{ inputs.urls }}
+          DRY: ${{ inputs.dry_run && '--dry-run' || '' }}
+        run: |
+          python -m leadcheck run $URLS $DRY
+          cat runs/*/summary.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: leadcheck-evidence
+          path: runs/

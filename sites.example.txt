@@ -1,0 +1,10 @@
+# One dealership homepage per line. Copy to sites.txt (git-ignored) and edit.
+# Optional: "| car name" makes the tool find that car (visible cards -> site search box -> URL search).
+# Each URL gets exactly ONE real test inquiry when you run:  python -m leadcheck run --sites-file sites.txt
+# Safe first (nothing reaches the dealer):                   python -m leadcheck run --sites-file sites.txt --intercept --headed
+# Development sites (checked 2026-12-16):
+https://www.luterileyhonda.com | 2026 Honda Ridgeline RTL Truck Crew Cab   # Lute Riley Honda, Richardson TX 75080 (Dealer.com)
+https://www.beachford.com      | 2026 Ford Bronco Sport                    # Beach Ford, Virginia Beach VA 23452 (DealerOn)
+https://www.mercedesdallas.com/| New 2027 Mercedes-Benz AMG CLE 53 4MATIC Cabriolet
+https://www.autonationfordsouthfortworth.com/| 2026 ford bronco Sport
+https://www.covertchryslerdodgejeepram.com/| NEW 2026 JEEP GRAND CHEROKEE L LIMITED
