@@ -157,3 +157,14 @@ Run with `--intercept`: the full flow runs on each real site, but the lead reque
 - *How I checked:* `doctor` now shows matching values and no mismatch flag.
 
 
+
+**3.The tool froze after a thank-you redirect.**
+- Reading the response body after the page had navigated hung forever, because Chrome discards the old page's bodies. I bisected it listener by listener, then made it skip the body read once the page navigates and added pytest-timeout so a hang fails fast instead of stalling.
+    
+**4.Beach Ford's "Confirm Availability" button was being skipped.**
+- The button repeated its label three times across its text, title and aria-label, pushing it past my length cap so I dropped it. I de-duplicated the label before measuring, and added a regression test built from the real button's HTML.
+    
+**5.Mercedes had an on-page form with no usable submit button.**
+- I was grabbing that dead form and giving up. I changed the logic to prefer forms opened by a real CTA ("Check Availability") and only fall back to an inline form if it actually has a submit button.
+
+
