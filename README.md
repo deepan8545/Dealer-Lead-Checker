@@ -123,59 +123,37 @@ Run with `--intercept`: the full flow runs on each real site, but the lead reque
 | 4 | AutoNation Ford S. Fort Worth | Dealer.com | 2026 Ford Bronco Sport | yes | OK (incl. ZIP) | **would be CONFIRMED** (thank-you text seen) |
 | 5 | Covert CDJR (Austin) | DealerOn eProcess / Cloudflare | 2026 Jeep Grand Cherokee L | yes | phone needs fix | SUBMITTED_UNCONFIRMED |
 
-Funnel: homepage 5/5 → inventory 5/5 → vehicle 5/5 → VDP 5/5 → form 5/5 → fill 5/5 → submit 5/5.
 
-\* `SUBMITTED_UNCONFIRMED` in safe mode is expected on these platforms: they only show their thank-you after their own server replies, and intercept replaces that reply with a generic mock. The payload is correct; a real run is what turns these into `CONFIRMED`.
-
-**Platform labels are heuristic** and occasionally mislabel a site (e.g. a Dealer.com site that loads a third-party widget). This is cosmetic and does not change the flow.
-
-**Known issues to close before the real run:**
-- **Covert — phone payload.** The phone didn't land as `8476543210` in the captured request (the platform likely splits it into area/prefix/line fields). Fix in progress.
-- **AutoNation — intermittent email-field validation.** One earlier run hit `FAILED_VALIDATION` on a secondary email field; a later run passed. Under watch.
-
-### Real run
-
-> _To fill in after the real (non-`--intercept`) run: paste `runs/<timestamp>/summary.md` here._
-
-| # | Dealer | Platform | Outcome | Confidence | Confirmation |
-|---|---|---|---|---|---|
-| | | | | | |
 
 ## Blockers: what broke, what I tried, how I checked
 
-**1. Full Name field filled with "Lead" (found by my test suite)**
-- *What broke:* on the iframe-modal mock, the lead arrived with `fullName = "Lead"`.
-- *Why:* the last-name rule matched the substring `lname` inside `fu`**`lName`**.
-- *What I tried:* checked full-name patterns before first/last, and anchored `fname`/`lname` so they can't match mid-word.
-- *How I checked:* the e2e test asserts the server received `fullName == "Test Lead"`, plus a regression unit test.
 
-**2. Cloudflare 403 on a real dealer (Covert CDJR) — the main live blocker**
+
+**1. Cloudflare 403 on a real dealer (Covert CDJR) — the main live blocker**
 - *What broke:* the homepage loaded, but jumping straight to the inventory and then the vehicle URL each returned **HTTP 403**. The site sits behind Cloudflare.
 - *How I diagnosed it:* `leadcheck doctor` showed my own fingerprint was clean (`webdriver: false`, real GPU, no risk flags), so Cloudflare was reacting to *how* the tool arrived — a cold jump to a deep URL — not to what it looked like. `result.json` recorded the vendor as Cloudflare and the exact step that failed.
-- *What I tried, in order:* (1) send a real `Referer` so the inventory page looked like a click from the homepage — this cleared the first 403; (2) when the vehicle page still 403'd, fall back to loading the inventory page and **clicking the car's link** like a shopper instead of navigating to its URL; (3) keep the clean Patchright + real-Chrome fingerprint and a short homepage warm-up.
-- *How I checked:* the 2026-12-17 run got through both — the Covert vehicle page loaded, the "Check Availability" form opened, and the flow reached submit. Screenshots and `result.json` in the run folder are the evidence. I did **not** use CAPTCHA solving, residential proxies, or any bot-evasion browser; a site that still blocks an honest, real-browser visit is reported as `BLOCKED_WAF` with its diagnostics.
+- *What I tried, in order:* 
 
-**3. Fingerprint mismatch found by my own `doctor` command**
+**Recommended fixes and safe testing workflow to resolve the blocker**
+
+*   **Use a real browser environment (Recommended):** Continue using Patchright paired with channel="chrome" to reproduce genuine Chrome behavior and avoid inconsistencies associated with standard Playwright automation.
+    
+*   **Preserve genuine navigation context:** Set the correct Referer header when navigating from the homepage to the inventory page to maintain the expected navigation context.
+    
+*   **Follow the normal shopper navigation flow:** If direct navigation to a vehicle URL returns a 403, load the inventory page first and click the vehicle's actual link rather than navigating directly to its URL.
+    
+*   **Keep the homepage warm-up:** Start with a short homepage visit before accessing inventory or vehicle pages, allowing normal site resources and session context to load.
+    
+*   **Use an isolated testing environment:** Run Patchright in a sandbox or Docker container to keep browser sessions reproducible and separate from the host environment.
+    
+*   **Capture diagnostics at every stage:** Save screenshots, HTTP response details, navigation errors, and result.json so successful steps and blocking points can be verified.
+    
+*   **Handle persistent WAF blocks safely:** If the site continues returning 403 responses despite normal browser navigation, report the result as BLOCKED\_WAF with supporting diagnostics instead of attempting CAPTCHA bypasses, residential proxies, or unauthorized anti-bot circumvention.
+
+
+**2. Fingerprint mismatch found by my own `doctor` command**
 - *What broke:* the user agent said Windows while `navigator.platform` said Linux. Fingerprinting scripts flag that inconsistency.
 - *What I tried:* build the user agent's OS from the real OS, and add a mismatch check to `doctor`.
 - *How I checked:* `doctor` now shows matching values and no mismatch flag.
 
 
-## Documentation
-
-| Doc | What's in it |
-|---|---|
-| [01 Requirements](docs/01_REQUIREMENTS.md) | Brief, interpretations, requirement → code → test traceability |
-| [02 Tools](docs/02_TOOLS.md) | Runtime stack, build-time AI, what I rejected and why |
-| [03 Edge cases](docs/03_EDGE_CASES.md) | Blockers by phase, how each is handled, test coverage, live blocker log |
-| [04 Testing](docs/04_TESTING.md) | Step-by-step: unit → mock e2e → live dry run → live batch → manual evidence check |
-| [05 Sites](docs/05_SITES.md) | Mock site results and the live site log |
-| [06 Metrics](docs/06_METRICS.md) | Confirmed rate, false-confirmation rate, funnel, platform coverage |
-| [07 Prompting](docs/07_PROMPTING.md) | How I used AI at build time, the prompt log, and where I overrode it |
-| [08 Gap analysis](docs/08_GAP_ANALYSIS.md) | 2026 failure-point checklist: covered, added, and not done (with reasons) |
-| [09 Checkpoints & latency](docs/09_CHECKPOINTS_AND_LATENCY.md) | 6-checkpoint audit, real test vehicles, before/after latency |
-| [10 Test strategy](docs/10_TEST_STRATEGY.md) | Mock pyramid + live intercept + HAR record/replay + nightly canary |
-
-## Why no LLM at runtime?
-
-The brief prefers it, and it's the better design here. Rules are free to run, fast, repeatable, need no API keys from the reviewer, and every decision can be traced to a line of code and a test. Dealer sites run on a handful of platforms, so the structure is regular enough that heuristics cover most of it. (AI was used at *build* time to help write and review code — see [`docs/07`](docs/07_PROMPTING.md).)
